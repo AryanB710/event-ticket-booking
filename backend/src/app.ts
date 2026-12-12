@@ -6,6 +6,9 @@ import { authRoutes } from './auth/authRoutes';
 import { TokenService } from './auth/tokenService';
 import type { Db } from './db/database';
 import { requireAuth } from './middleware/auth';
+import { EventRepository } from './events/eventRepository';
+import { eventRoutes } from './events/eventRoutes';
+import { EventService } from './events/eventService';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import type { Clock } from './shared/clock';
 import { UserRepository } from './users/userRepository';
@@ -45,7 +48,10 @@ export function createApp(deps: AppDependencies): Express {
     deps.auth.passwordHashRounds ?? 10,
   );
 
+  const eventService = new EventService(new EventRepository(deps.db), deps.clock);
+
   app.use('/api/auth', authRoutes(authService, authenticate));
+  app.use('/api/events', eventRoutes(eventService, authenticate));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

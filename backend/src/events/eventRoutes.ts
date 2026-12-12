@@ -1,0 +1,35 @@
+import { Router, type RequestHandler } from 'express';
+import { requireAdmin } from '../middleware/auth';
+import { parseInput } from '../shared/validation';
+import { createEventSchema, eventIdSchema, updateEventSchema } from './eventSchemas';
+import type { EventService } from './eventService';
+
+export function eventRoutes(events: EventService, authenticate: RequestHandler): Router {
+  const router = Router();
+  router.use(authenticate);
+
+  router.get('/', (_req, res) => {
+    res.json({ events: events.listUpcoming() });
+  });
+
+  router.get('/:id', (req, res) => {
+    res.json({ event: events.get(parseInput(eventIdSchema, req.params.id)) });
+  });
+
+  router.post('/', requireAdmin, (req, res) => {
+    const event = events.create(parseInput(createEventSchema, req.body));
+    res.status(201).json({ event });
+  });
+
+  router.put('/:id', requireAdmin, (req, res) => {
+    const id = parseInput(eventIdSchema, req.params.id);
+    res.json({ event: events.update(id, parseInput(updateEventSchema, req.body)) });
+  });
+
+  router.delete('/:id', requireAdmin, (req, res) => {
+    events.delete(parseInput(eventIdSchema, req.params.id));
+    res.status(204).end();
+  });
+
+  return router;
+}

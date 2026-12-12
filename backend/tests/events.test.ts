@@ -135,7 +135,11 @@ describe('PUT /api/events/:id', () => {
       .send({ name: 'Arijit Singh - Extra Show', ticketPrice: 1999 });
 
     expect(res.status).toBe(200);
-    expect(res.body.event).toEqual({ ...event, name: 'Arijit Singh - Extra Show', ticketPrice: 1999 });
+    expect(res.body.event).toEqual({
+      ...event,
+      name: 'Arijit Singh - Extra Show',
+      ticketPrice: 1999,
+    });
   });
 
   it('allows keeping the same code', async () => {
@@ -176,7 +180,10 @@ describe('PUT /api/events/:id', () => {
   it('rejects an empty update', async () => {
     const event = await createEvent(ctx.app, ctx.admin);
 
-    const res = await request(ctx.app).put(`/api/events/${event.id}`).set(bearer(ctx.admin)).send({});
+    const res = await request(ctx.app)
+      .put(`/api/events/${event.id}`)
+      .set(bearer(ctx.admin))
+      .send({});
 
     expect(res.status).toBe(400);
   });
