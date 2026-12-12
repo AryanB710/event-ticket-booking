@@ -36,7 +36,8 @@ export function availability(
   const seats = event.seatsAvailable;
   if (seats === 0) return { status: 'sold-out', label: 'Sold out' };
   const noun = seats === 1 ? 'seat' : 'seats';
-  if (seats <= FEW_SEATS_THRESHOLD) return { status: 'few-left', label: `Only ${seats} ${noun} left` };
+  if (seats <= FEW_SEATS_THRESHOLD)
+    return { status: 'few-left', label: `Only ${seats} ${noun} left` };
   return { status: 'available', label: `${seats} ${noun} left` };
 }
 

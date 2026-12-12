@@ -48,7 +48,11 @@ describe('EventCard', () => {
 
   it('disables booking once the event has started', () => {
     render(
-      <EventCard event={event({ startsAt: '2027-01-31T10:00:00.000Z' })} now={now} onBook={vi.fn()} />,
+      <EventCard
+        event={event({ startsAt: '2027-01-31T10:00:00.000Z' })}
+        now={now}
+        onBook={vi.fn()}
+      />,
     );
 
     expect(screen.getByRole('button', { name: 'Already started' })).toBeDisabled();

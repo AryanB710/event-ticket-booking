@@ -33,7 +33,9 @@ describe('formatPrice', () => {
 
 describe('formatDateTime', () => {
   it('formats in the given time zone', () => {
-    expect(formatDateTime('2027-02-20T14:30:00.000Z', 'Asia/Kolkata')).toBe('Sat, 20 Feb, 2027, 8:00 pm');
+    expect(formatDateTime('2027-02-20T14:30:00.000Z', 'Asia/Kolkata')).toBe(
+      'Sat, 20 Feb, 2027, 8:00 pm',
+    );
   });
 });
 
