@@ -74,13 +74,6 @@ export class EventRepository {
     return row && toEvent(row);
   }
 
-  listUpcoming(now: Date): Event[] {
-    const rows = this.db
-      .prepare('SELECT * FROM events WHERE starts_at > ? ORDER BY starts_at, id')
-      .all(now.toISOString()) as EventRow[];
-    return rows.map(toEvent);
-  }
-
   /** Upcoming events matching every filter that was provided. */
   search(filters: SearchEventsInput, now: Date): Event[] {
     const conditions = ['starts_at > @now'];

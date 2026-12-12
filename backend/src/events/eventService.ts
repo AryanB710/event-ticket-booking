@@ -22,7 +22,7 @@ export class EventService {
   }
 
   listUpcoming(): Event[] {
-    return this.events.listUpcoming(this.clock.now());
+    return this.search({});
   }
 
   search(filters: SearchEventsInput): Event[] {
