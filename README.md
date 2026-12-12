@@ -6,8 +6,23 @@ create, edit and delete events and add seats.
 
 ![Events dashboard](docs/screenshots/events.jpg)
 
+## Where to look first
+
+The CRUD is the easy part of this kata. The hard question is whether the
+seat count stays right when real users click, retry and race each other.
+Most of the effort went there:
+
+| What | Why it matters | Where |
+| ---- | -------------- | ----- |
+| **Property-based model test** | Thousands of random book, cancel, add-seats and clock-move sequences are checked against a small model of the rules. After every step, seats left + tickets sold must equal total capacity. When it fails, it shrinks to the shortest sequence that reproduces the bug. | [`bookingInvariants.test.ts`](backend/tests/bookingInvariants.test.ts) |
+| **Multi-process race test, and the bug it found** | Six OS processes book the same event through one database file. It failed on the first run: about 80% of bookings returned HTTP 500 `database is locked` while seats were left. The fix is one line, explained in [ADR 2](docs/decisions/0002-immediate-write-transactions.md). | [`multiProcessBooking.test.ts`](backend/tests/multiProcessBooking.test.ts) |
+| **Safe retries (`Idempotency-Key`)** | A double-click or a dropped response must not book twice. Retrying with the same key returns the original booking. The UI sends one key per intended booking. | [ADR 4](docs/decisions/0004-idempotent-bookings.md) |
+| **Decision records** | Each design choice, the alternatives and the trade-offs, in a page each. | [`docs/decisions/`](docs/decisions/) |
+| **Commit history** | Red, green and refactor commits, including the failing race test committed before its fix. | `git log --oneline` |
+
 ## Contents
 
+- [Where to look first](#where-to-look-first)
 - [Features](#features)
 - [Tech stack](#tech-stack)
 - [Running it locally](#running-it-locally)
@@ -24,7 +39,7 @@ create, edit and delete events and add seats.
 - Register and log in (JWT, passwords hashed with bcrypt)
 - Browse upcoming events, soonest first
 - Search by name, venue, category, date range and price range
-- Book 1–10 tickets at a time. The Book button is disabled for sold-out or started events.
+- Book 1–10 tickets at a time. The Book button is disabled for sold-out or started events. Retries never book twice.
 - My Bookings: see confirmed and cancelled bookings, and cancel before the event starts
 
 **Admins**
@@ -32,7 +47,7 @@ create, edit and delete events and add seats.
 - Add seats to an event (including sold-out ones)
 
 **Quality**
-- 97 backend tests (about 97% line coverage) and 28 frontend tests
+- 107 backend tests (98% line coverage), including a property-based test and a multi-process race test, and 31 frontend tests
 - GitHub Actions runs lint, typecheck, tests with coverage and the frontend build on every push
 - Responsive layout, loading/empty/error states, confirmation before destructive actions
 
@@ -45,7 +60,7 @@ create, edit and delete events and add seats.
 | Validation | zod | One schema gives parsing, types and readable field errors |
 | Auth     | JWT (`jsonwebtoken`), `bcryptjs` | Stateless token auth as the kata asks |
 | Frontend | React 19, React Router 7, Tailwind CSS 4, Vite | As required by the kata |
-| Tests    | Vitest, Supertest, React Testing Library | Fast, one runner for both packages |
+| Tests    | Vitest, Supertest, React Testing Library, fast-check | One runner for both packages; fast-check for property-based tests |
 
 ## Running it locally
 
@@ -97,12 +112,13 @@ Summary:
 
 | Package  | Tests | Line coverage |
 | -------- | ----- | ------------- |
-| Backend  | 97 passed | 98% |
-| Frontend | 28 passed | 32% (helpers, components and API client are tested; pages are not yet) |
+| Backend  | 107 passed | 98% |
+| Frontend | 31 passed | 33% (helpers, components and API client are tested; pages are not yet) |
 
 Backend tests go through the HTTP API with Supertest against a fresh SQLite
 database for each test. A `FixedClock` is injected so rules like "can't book an
-event that has started" are tested at exact times.
+event that has started" are tested at exact times. The property-based and
+multi-process tests are described in [ADR 5](docs/decisions/0005-testing-strategy.md).
 
 ## API
 
@@ -121,12 +137,12 @@ Errors always have the shape `{ "error": { "code", "message", "details?" } }`.
 | PUT | `/api/events/:id` | admin | partial update (not seats) |
 | DELETE | `/api/events/:id` | admin | blocked while confirmed bookings exist |
 | POST | `/api/events/:id/add-seats` | admin | `{ seats }` |
-| POST | `/api/events/:id/book` | user | `{ tickets }` |
+| POST | `/api/events/:id/book` | user | `{ tickets }`, optional `Idempotency-Key` header |
 | GET | `/api/bookings/me` | user | caller's bookings, newest first |
 | POST | `/api/bookings/:id/cancel` | owner | cancel before the event starts |
 
 Status codes: `400` invalid input, `401` not logged in, `403` not allowed,
-`404` not found, `409` conflicts (`EVENT_CODE_TAKEN`, `NOT_ENOUGH_SEATS`,
+`404` not found, `422` `IDEMPOTENCY_KEY_REUSED`, `409` conflicts (`EVENT_CODE_TAKEN`, `NOT_ENOUGH_SEATS`,
 `SOLD_OUT`, `EVENT_STARTED`, `ALREADY_CANCELLED`, `EVENT_HAS_BOOKINGS`, `EMAIL_TAKEN`).
 
 ## Business rules and design decisions
@@ -135,7 +151,7 @@ Status codes: `400` invalid input, `401` not logged in, `403` not allowed,
 
 - **Unique event code.** Codes are trimmed and upper-cased, so `coldplay-1` and `COLDPLAY-1` are the same code. The service checks first, and a `UNIQUE` constraint in the database backs it up. Keeping its own code on update is allowed.
 - **Ticket count.** Must be a whole number from 1 to 100 (the UI allows up to 10). `"2"` as a string is rejected because input isn't coerced. Invalid requests never touch the seat count.
-- **No overselling.** Seats are taken with one conditional statement: `UPDATE events SET seats_available = seats_available - ? WHERE id = ? AND seats_available >= ?`. If no row changes, the booking fails. Because the check and the decrement are one atomic statement, two simultaneous requests can't both get the last seats. A test sends 10 bookings at once for 5 seats.
+- **No overselling.** Seats are taken with one conditional statement: `UPDATE events SET seats_available = seats_available - ? WHERE id = ? AND seats_available >= ?`. If no row changes, the booking fails. Because the check and the decrement are one atomic statement, two simultaneous requests can't both get the last seats. Booking transactions also take SQLite's write lock up front, so concurrent bookings from several processes wait their turn instead of failing ([ADR 2](docs/decisions/0002-immediate-write-transactions.md)).
 - **Price snapshot.** Each booking stores the unit price and total at booking time. Changing the event's price later doesn't change existing bookings.
 - **Money as integers.** Prices are stored as paise (`INTEGER`) to avoid floating-point errors. The API uses rupees with at most 2 decimals.
 - **Cancellation.** Only the owner can cancel, only before the start time, and only once. `UPDATE … WHERE status = 'confirmed'` makes a double cancel fail even under concurrency. Cancelling returns the seats in the same transaction.
@@ -172,7 +188,7 @@ backend/
     auth/ users/ events/ bookings/   one folder per feature: routes, service, repository, schemas
     middleware/            auth guards, error handler
     shared/                errors, clock, money, validation helper
-    db/                    schema and connection
+    db/                    schema, connection, migration, write transactions
   tests/                   API tests per feature + helpers
   scripts/seed.ts
 frontend/
@@ -182,7 +198,7 @@ frontend/
     components/            EventCard, BookingDialog, EventForm, Modal, …
     pages/                 Events, My Bookings, Admin, Login/Register
     lib/                   formatting, useResource hook
-docs/                      screenshots and test report
+docs/                      decision records, screenshots and test report
 .github/workflows/ci.yml
 ```
 
@@ -213,6 +229,10 @@ conversation is in [`prompts/`](prompts/). Every commit it helped with has a
   committed them (red), then wrote the code that passes them (green), then
   refactored. Writing the tests, the implementation and the refactors was AI
   work. I reviewed it as we went.
+- **Going beyond the kata.** I asked how to make the submission stand out.
+  It proposed the property-based test, the multi-process race test, idempotent
+  bookings and the decision records, and wrote them test-first. The race test
+  failed on its first run, which is how the locking bug in ADR 2 was found.
 - **Checking in the browser.** It ran the app and clicked through the flows.
   That caught two bugs the unit tests missed: an empty price in the event form
   was sent as `0`, and the nav wrapped badly on phones. Both were fixed
