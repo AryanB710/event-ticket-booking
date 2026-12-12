@@ -1,6 +1,6 @@
 import type { Clock } from '../shared/clock';
 import { ConflictError, NotFoundError, ValidationError } from '../shared/errors';
-import type { Event } from './event';
+import { assertNotStarted, type Event } from './event';
 import type { EventFields, EventRepository } from './eventRepository';
 import type { CreateEventInput, SearchEventsInput, UpdateEventInput } from './eventSchemas';
 
@@ -53,8 +53,21 @@ export class EventService {
     return this.events.update(id, merged, this.clock.now());
   }
 
+  addSeats(id: number, seats: number): Event {
+    const event = this.get(id);
+    assertNotStarted(event, this.clock.now());
+    this.events.releaseSeats(id, seats);
+    return this.get(id);
+  }
+
   delete(id: number): void {
     this.get(id);
+    if (this.events.hasConfirmedBookings(id)) {
+      throw new ConflictError(
+        'EVENT_HAS_BOOKINGS',
+        'This event has confirmed bookings. Cancel them before deleting the event.',
+      );
+    }
     this.events.delete(id);
   }
 

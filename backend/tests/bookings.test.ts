@@ -9,11 +9,18 @@ let ctx: Ctx;
 
 beforeEach(async () => {
   const built = buildTestApp();
-  ctx = { ...built, admin: await adminToken(built.app, built.db), user: await userToken(built.app) };
+  ctx = {
+    ...built,
+    admin: await adminToken(built.app, built.db),
+    user: await userToken(built.app),
+  };
 });
 
 const book = (eventId: number, body: unknown, token = ctx.user) =>
-  request(ctx.app).post(`/api/events/${eventId}/book`).set(bearer(token)).send(body as object);
+  request(ctx.app)
+    .post(`/api/events/${eventId}/book`)
+    .set(bearer(token))
+    .send(body as object);
 
 const seatsOf = async (eventId: number) =>
   (await request(ctx.app).get(`/api/events/${eventId}`).set(bearer(ctx.admin))).body.event
@@ -24,7 +31,10 @@ const myBookings = async (token = ctx.user) =>
 
 describe('POST /api/events/:id/book', () => {
   it('books tickets, stores the total and reduces the seats', async () => {
-    const event = await createEvent(ctx.app, ctx.admin, { ticketPrice: 1499.5, seatsAvailable: 10 });
+    const event = await createEvent(ctx.app, ctx.admin, {
+      ticketPrice: 1499.5,
+      seatsAvailable: 10,
+    });
 
     const res = await book(event.id, { tickets: 2 });
 
@@ -141,7 +151,10 @@ describe('POST /api/events/:id/book', () => {
 
 describe('POST /api/events/:id/add-seats', () => {
   const addSeats = (eventId: number, body: unknown, token = ctx.admin) =>
-    request(ctx.app).post(`/api/events/${eventId}/add-seats`).set(bearer(token)).send(body as object);
+    request(ctx.app)
+      .post(`/api/events/${eventId}/add-seats`)
+      .set(bearer(token))
+      .send(body as object);
 
   it('lets an admin add seats', async () => {
     const event = await createEvent(ctx.app, ctx.admin, { seatsAvailable: 10 });
@@ -161,17 +174,14 @@ describe('POST /api/events/:id/add-seats', () => {
     expect((await book(event.id, { tickets: 2 })).status).toBe(201);
   });
 
-  it.each([[{ seats: 0 }], [{ seats: -5 }], [{ seats: 1.5 }], [{}]])(
-    'rejects %j',
-    async (body) => {
-      const event = await createEvent(ctx.app, ctx.admin, { seatsAvailable: 10 });
+  it.each([[{ seats: 0 }], [{ seats: -5 }], [{ seats: 1.5 }], [{}]])('rejects %j', async (body) => {
+    const event = await createEvent(ctx.app, ctx.admin, { seatsAvailable: 10 });
 
-      const res = await addSeats(event.id, body);
+    const res = await addSeats(event.id, body);
 
-      expect(res.status).toBe(400);
-      expect(await seatsOf(event.id)).toBe(10);
-    },
-  );
+    expect(res.status).toBe(400);
+    expect(await seatsOf(event.id)).toBe(10);
+  });
 
   it('rejects adding seats to an event that has started', async () => {
     const event = await createEvent(ctx.app, ctx.admin, { startsAt: '2027-01-20T10:00:00Z' });

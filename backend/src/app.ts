@@ -4,6 +4,9 @@ import helmet from 'helmet';
 import { AuthService } from './auth/authService';
 import { authRoutes } from './auth/authRoutes';
 import { TokenService } from './auth/tokenService';
+import { BookingRepository } from './bookings/bookingRepository';
+import { bookingRoutes } from './bookings/bookingRoutes';
+import { BookingService } from './bookings/bookingService';
 import type { Db } from './db/database';
 import { requireAuth } from './middleware/auth';
 import { EventRepository } from './events/eventRepository';
@@ -48,9 +51,17 @@ export function createApp(deps: AppDependencies): Express {
     deps.auth.passwordHashRounds ?? 10,
   );
 
-  const eventService = new EventService(new EventRepository(deps.db), deps.clock);
+  const eventRepository = new EventRepository(deps.db);
+  const eventService = new EventService(eventRepository, deps.clock);
+  const bookingService = new BookingService(
+    new BookingRepository(deps.db),
+    eventRepository,
+    deps.clock,
+    (work) => deps.db.transaction(work)(),
+  );
 
   app.use('/api/auth', authRoutes(authService, authenticate));
+  app.use('/api', bookingRoutes(bookingService, authenticate));
   app.use('/api/events', eventRoutes(eventService, authenticate));
 
   app.use(notFoundHandler);

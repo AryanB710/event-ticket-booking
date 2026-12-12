@@ -1,3 +1,5 @@
+import { ConflictError } from '../shared/errors';
+
 export const EVENT_CATEGORIES = [
   'concert',
   'conference',
@@ -20,4 +22,13 @@ export interface Event {
   startsAt: string;
   ticketPrice: number;
   seatsAvailable: number;
+}
+
+export const hasStarted = (event: Pick<Event, 'startsAt'>, now: Date): boolean =>
+  new Date(event.startsAt) <= now;
+
+export function assertNotStarted(event: Pick<Event, 'startsAt'>, now: Date): void {
+  if (hasStarted(event, now)) {
+    throw new ConflictError('EVENT_STARTED', 'This event has already started');
+  }
 }

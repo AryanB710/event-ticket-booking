@@ -127,6 +127,32 @@ export class EventRepository {
     return this.findById(id)!;
   }
 
+  /**
+   * Takes seats only if enough are left, in a single conditional UPDATE, so two
+   * concurrent bookings can never both succeed for the last seats.
+   */
+  reserveSeats(id: number, seats: number): boolean {
+    const result = this.db
+      .prepare(
+        'UPDATE events SET seats_available = seats_available - @seats WHERE id = @id AND seats_available >= @seats',
+      )
+      .run({ id, seats });
+    return result.changes === 1;
+  }
+
+  releaseSeats(id: number, seats: number): void {
+    this.db
+      .prepare('UPDATE events SET seats_available = seats_available + @seats WHERE id = @id')
+      .run({ id, seats });
+  }
+
+  hasConfirmedBookings(id: number): boolean {
+    const row = this.db
+      .prepare("SELECT 1 FROM bookings WHERE event_id = ? AND status = 'confirmed' LIMIT 1")
+      .get(id);
+    return row !== undefined;
+  }
+
   delete(id: number): void {
     this.db.prepare('DELETE FROM events WHERE id = ?').run(id);
   }

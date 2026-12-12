@@ -2,6 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import { requireAdmin } from '../middleware/auth';
 import { parseInput } from '../shared/validation';
 import {
+  addSeatsSchema,
   createEventSchema,
   eventIdSchema,
   searchEventsSchema,
@@ -34,6 +35,12 @@ export function eventRoutes(events: EventService, authenticate: RequestHandler):
   router.put('/:id', requireAdmin, (req, res) => {
     const id = parseInput(eventIdSchema, req.params.id);
     res.json({ event: events.update(id, parseInput(updateEventSchema, req.body)) });
+  });
+
+  router.post('/:id/add-seats', requireAdmin, (req, res) => {
+    const id = parseInput(eventIdSchema, req.params.id);
+    const { seats } = parseInput(addSeatsSchema, req.body);
+    res.json({ event: events.addSeats(id, seats) });
   });
 
   router.delete('/:id', requireAdmin, (req, res) => {

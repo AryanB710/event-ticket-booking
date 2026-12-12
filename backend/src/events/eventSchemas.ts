@@ -54,6 +54,14 @@ export const updateEventSchema = z
   .strict()
   .refine((input) => Object.keys(input).length > 0, 'Provide at least one field to update');
 
+export const addSeatsSchema = z.object({
+  seats: z
+    .number({ error: 'seats must be a number' })
+    .int('seats must be a whole number')
+    .min(1, 'seats must be at least 1')
+    .max(100_000),
+});
+
 export const eventIdSchema = z.coerce
   .number({ error: 'Event id must be a number' })
   .int()
