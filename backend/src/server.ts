@@ -1,9 +1,10 @@
+import fs from 'node:fs';
 import { createApp } from './app';
 import { loadConfig } from './config';
 import { openDatabase } from './db/database';
 import { systemClock } from './shared/clock';
 
-process.loadEnvFile?.('.env');
+if (fs.existsSync('.env')) process.loadEnvFile('.env');
 
 const config = loadConfig();
 const db = openDatabase(config.databasePath);
