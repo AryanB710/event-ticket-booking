@@ -4,6 +4,8 @@ import type { EventInput } from '../api/endpoints';
 import { EVENT_CATEGORIES, type EventCategory, type TicketEvent } from '../api/types';
 import { Button, ErrorMessage, Field, inputClass } from './ui';
 
+const FIX_FIELDS = 'Please fix the highlighted fields';
+
 interface Props {
   /** When given, the form edits this event; otherwise it creates a new one. */
   event?: TicketEvent;
@@ -37,6 +39,15 @@ export function EventForm({ event, onSubmit, onCancel }: Props) {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    const missing: Record<string, string> = {};
+    if (!form.startsAt) missing.startsAt = 'Pick a date and time';
+    if (form.ticketPrice.trim() === '') missing.ticketPrice = 'Enter a ticket price';
+    if (Object.keys(missing).length > 0) {
+      setErrors(missing);
+      setError(FIX_FIELDS);
+      return;
+    }
+
     setSaving(true);
     setErrors({});
     setError('');
@@ -47,14 +58,14 @@ export function EventForm({ event, onSubmit, onCancel }: Props) {
         venue: form.venue,
         category: form.category,
         description: form.description.trim() || null,
-        startsAt: form.startsAt ? new Date(form.startsAt).toISOString() : '',
+        startsAt: new Date(form.startsAt).toISOString(),
         ticketPrice: Number(form.ticketPrice),
         ...(event ? {} : { seatsAvailable: Number(form.seatsAvailable) }),
       });
     } catch (err) {
       if (err instanceof ApiError) {
         setErrors(Object.fromEntries((err.details ?? []).map((d) => [d.field, d.message])));
-        setError(err.message);
+        setError(err.details?.length ? FIX_FIELDS : err.message);
       } else {
         setError('Could not save the event');
       }
