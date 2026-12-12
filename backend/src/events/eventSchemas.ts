@@ -59,5 +59,39 @@ export const eventIdSchema = z.coerce
   .int()
   .positive('Event id must be a positive number');
 
+/** A plain date (YYYY-MM-DD) covers the whole UTC day; a date-time is used as given. */
+const dateBound = (edge: 'start' | 'end') =>
+  z
+    .union([z.iso.date(), z.iso.datetime({ offset: true })], {
+      error: 'Must be a date (YYYY-MM-DD) or ISO-8601 date-time',
+    })
+    .transform((value) =>
+      value.length === 10
+        ? new Date(`${value}T${edge === 'start' ? '00:00:00.000' : '23:59:59.999'}Z`)
+        : new Date(value),
+    );
+
+const price = z.coerce.number({ error: 'Price must be a number' }).min(0);
+
+export const searchEventsSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120).optional(),
+    venue: z.string().trim().min(1).max(200).optional(),
+    category: fields.category.optional(),
+    from: dateBound('start').optional(),
+    to: dateBound('end').optional(),
+    minPrice: price.optional(),
+    maxPrice: price.optional(),
+  })
+  .refine((q) => !q.from || !q.to || q.from <= q.to, {
+    message: '"from" must be on or before "to"',
+    path: ['from'],
+  })
+  .refine((q) => q.minPrice === undefined || q.maxPrice === undefined || q.minPrice <= q.maxPrice, {
+    message: 'minPrice must be less than or equal to maxPrice',
+    path: ['minPrice'],
+  });
+
+export type SearchEventsInput = z.infer<typeof searchEventsSchema>;
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;

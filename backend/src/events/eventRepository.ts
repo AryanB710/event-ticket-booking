@@ -1,6 +1,7 @@
 import type { Db } from '../db/database';
 import { toPaise, toRupees } from '../shared/money';
 import type { Event, EventCategory } from './event';
+import type { SearchEventsInput } from './eventSchemas';
 
 interface EventRow {
   id: number;
@@ -77,6 +78,46 @@ export class EventRepository {
     const rows = this.db
       .prepare('SELECT * FROM events WHERE starts_at > ? ORDER BY starts_at, id')
       .all(now.toISOString()) as EventRow[];
+    return rows.map(toEvent);
+  }
+
+  /** Upcoming events matching every filter that was provided. */
+  search(filters: SearchEventsInput, now: Date): Event[] {
+    const conditions = ['starts_at > @now'];
+    const params: Record<string, string | number> = { now: now.toISOString() };
+
+    if (filters.name) {
+      conditions.push('instr(lower(name), lower(@name)) > 0');
+      params.name = filters.name;
+    }
+    if (filters.venue) {
+      conditions.push('instr(lower(venue), lower(@venue)) > 0');
+      params.venue = filters.venue;
+    }
+    if (filters.category) {
+      conditions.push('category = @category');
+      params.category = filters.category;
+    }
+    if (filters.from) {
+      conditions.push('starts_at >= @from');
+      params.from = filters.from.toISOString();
+    }
+    if (filters.to) {
+      conditions.push('starts_at <= @to');
+      params.to = filters.to.toISOString();
+    }
+    if (filters.minPrice !== undefined) {
+      conditions.push('price_paise >= @minPaise');
+      params.minPaise = toPaise(filters.minPrice);
+    }
+    if (filters.maxPrice !== undefined) {
+      conditions.push('price_paise <= @maxPaise');
+      params.maxPaise = toPaise(filters.maxPrice);
+    }
+
+    const rows = this.db
+      .prepare(`SELECT * FROM events WHERE ${conditions.join(' AND ')} ORDER BY starts_at, id`)
+      .all(params) as EventRow[];
     return rows.map(toEvent);
   }
 

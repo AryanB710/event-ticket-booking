@@ -1,7 +1,12 @@
 import { Router, type RequestHandler } from 'express';
 import { requireAdmin } from '../middleware/auth';
 import { parseInput } from '../shared/validation';
-import { createEventSchema, eventIdSchema, updateEventSchema } from './eventSchemas';
+import {
+  createEventSchema,
+  eventIdSchema,
+  searchEventsSchema,
+  updateEventSchema,
+} from './eventSchemas';
 import type { EventService } from './eventService';
 
 export function eventRoutes(events: EventService, authenticate: RequestHandler): Router {
@@ -10,6 +15,11 @@ export function eventRoutes(events: EventService, authenticate: RequestHandler):
 
   router.get('/', (_req, res) => {
     res.json({ events: events.listUpcoming() });
+  });
+
+  // Must be registered before '/:id', otherwise "search" is treated as an id.
+  router.get('/search', (req, res) => {
+    res.json({ events: events.search(parseInput(searchEventsSchema, req.query)) });
   });
 
   router.get('/:id', (req, res) => {

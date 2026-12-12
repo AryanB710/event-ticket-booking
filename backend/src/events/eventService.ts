@@ -2,7 +2,7 @@ import type { Clock } from '../shared/clock';
 import { ConflictError, NotFoundError, ValidationError } from '../shared/errors';
 import type { Event } from './event';
 import type { EventFields, EventRepository } from './eventRepository';
-import type { CreateEventInput, UpdateEventInput } from './eventSchemas';
+import type { CreateEventInput, SearchEventsInput, UpdateEventInput } from './eventSchemas';
 
 export class EventService {
   constructor(
@@ -23,6 +23,10 @@ export class EventService {
 
   listUpcoming(): Event[] {
     return this.events.listUpcoming(this.clock.now());
+  }
+
+  search(filters: SearchEventsInput): Event[] {
+    return this.events.search(filters, this.clock.now());
   }
 
   get(id: number): Event {
