@@ -23,7 +23,7 @@ export function buildTestApp(options: { now?: Date } = {}) {
   const app = createApp({
     db,
     clock,
-    auth: { jwtSecret: 'test-secret', jwtExpiresIn: '1h' },
+    auth: { jwtSecret: 'test-secret-at-least-16', jwtExpiresIn: '1h', passwordHashRounds: 4 },
   });
   return { app, db, clock };
 }
