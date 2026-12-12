@@ -7,7 +7,7 @@ import { TokenService } from './auth/tokenService';
 import { BookingRepository } from './bookings/bookingRepository';
 import { bookingRoutes } from './bookings/bookingRoutes';
 import { BookingService } from './bookings/bookingService';
-import type { Db } from './db/database';
+import { writeTransaction, type Db } from './db/database';
 import { requireAuth } from './middleware/auth';
 import { EventRepository } from './events/eventRepository';
 import { eventRoutes } from './events/eventRoutes';
@@ -57,7 +57,7 @@ export function createApp(deps: AppDependencies): Express {
     new BookingRepository(deps.db),
     eventRepository,
     deps.clock,
-    (work) => deps.db.transaction(work)(),
+    writeTransaction(deps.db),
   );
 
   app.use('/api/auth', authRoutes(authService, authenticate));

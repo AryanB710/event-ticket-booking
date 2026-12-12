@@ -5,7 +5,7 @@
  */
 import { BookingRepository } from '../../src/bookings/bookingRepository';
 import { BookingService } from '../../src/bookings/bookingService';
-import { openDatabase } from '../../src/db/database';
+import { openDatabase, writeTransaction } from '../../src/db/database';
 import { EventRepository } from '../../src/events/eventRepository';
 import { AppError } from '../../src/shared/errors';
 import { systemClock } from '../../src/shared/clock';
@@ -13,8 +13,11 @@ import { systemClock } from '../../src/shared/clock';
 const [dbPath, eventId, userId, attempts] = process.argv.slice(2);
 const db = openDatabase(dbPath!);
 const events = new EventRepository(db);
-const bookings = new BookingService(new BookingRepository(db), events, systemClock, (work) =>
-  db.transaction(work)(),
+const bookings = new BookingService(
+  new BookingRepository(db),
+  events,
+  systemClock,
+  writeTransaction(db),
 );
 
 process.on('message', () => {

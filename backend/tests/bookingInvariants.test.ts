@@ -15,7 +15,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { BookingRepository } from '../src/bookings/bookingRepository';
 import { BookingService } from '../src/bookings/bookingService';
-import { openDatabase } from '../src/db/database';
+import { openDatabase, writeTransaction } from '../src/db/database';
 import { EventRepository } from '../src/events/eventRepository';
 import { EventService } from '../src/events/eventService';
 import { AppError } from '../src/shared/errors';
@@ -73,8 +73,11 @@ function setup(initialSeats: number[]) {
   const clock = new FixedClock(NOW);
   const eventRepo = new EventRepository(db);
   const events = new EventService(eventRepo, clock);
-  const bookings = new BookingService(new BookingRepository(db), eventRepo, clock, (work) =>
-    db.transaction(work)(),
+  const bookings = new BookingService(
+    new BookingRepository(db),
+    eventRepo,
+    clock,
+    writeTransaction(db),
   );
   const insertUser = db.prepare(
     "INSERT INTO users (name, email, password_hash, role, created_at) VALUES (?, ?, 'x', 'user', ?)",
