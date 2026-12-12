@@ -2,7 +2,7 @@ import { Link, NavLink, Outlet } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
-  `rounded-lg px-3 py-2 text-sm font-medium transition ${
+  `rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition ${
     isActive
       ? 'bg-brand-50 text-brand-700'
       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -22,7 +22,10 @@ export function Layout() {
             Ticketly
           </Link>
           {user && (
-            <nav className="flex flex-1 gap-1" aria-label="Main">
+            <nav
+              className="order-last flex w-full gap-1 overflow-x-auto sm:order-none sm:w-auto sm:flex-1"
+              aria-label="Main"
+            >
               <NavLink to="/" end className={navClass}>
                 Events
               </NavLink>
