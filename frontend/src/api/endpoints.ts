@@ -51,10 +51,12 @@ export const eventsApi = {
       method: 'POST',
       body: { seats },
     }).then((r) => r.event),
-  book: (id: number, tickets: number) =>
+  /** The key makes retries safe: the server returns the first booking instead of booking twice. */
+  book: (id: number, tickets: number, idempotencyKey: string) =>
     apiRequest<{ booking: Booking }>(`/events/${id}/book`, {
       method: 'POST',
       body: { tickets },
+      headers: { 'Idempotency-Key': idempotencyKey },
     }).then((r) => r.booking),
 };
 

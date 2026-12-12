@@ -20,9 +20,9 @@ export function EventsPage() {
   );
   const { data: events = [], loading, error, reload } = useResource(fetchEvents);
 
-  async function confirmBooking(tickets: number) {
+  async function confirmBooking(tickets: number, idempotencyKey: string) {
     if (!booking) return;
-    await eventsApi.book(booking.id, tickets);
+    await eventsApi.book(booking.id, tickets, idempotencyKey);
     toast(`Booked ${tickets} ${tickets === 1 ? 'ticket' : 'tickets'} for ${booking.name}`);
     setBooking(null);
     reload();

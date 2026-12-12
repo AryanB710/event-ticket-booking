@@ -29,7 +29,12 @@ export function setUnauthorizedHandler(handler: () => void) {
 
 export async function apiRequest<T>(
   path: string,
-  options: { method?: string; body?: unknown; query?: Record<string, string | undefined> } = {},
+  options: {
+    method?: string;
+    body?: unknown;
+    query?: Record<string, string | undefined>;
+    headers?: Record<string, string>;
+  } = {},
 ): Promise<T> {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(options.query ?? {})) {
@@ -37,7 +42,7 @@ export async function apiRequest<T>(
   }
   const queryString = params.size > 0 ? `?${params}` : '';
 
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...options.headers };
   const token = tokenStore.get();
   if (token) headers.Authorization = `Bearer ${token}`;
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';

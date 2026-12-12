@@ -7,7 +7,7 @@ import { Button, ErrorMessage } from './ui';
 
 interface Props {
   event: TicketEvent;
-  onConfirm: (tickets: number) => Promise<void>;
+  onConfirm: (tickets: number, idempotencyKey: string) => Promise<void>;
   onClose: () => void;
 }
 
@@ -15,6 +15,9 @@ export function BookingDialog({ event, onConfirm, onClose }: Props) {
   const [tickets, setTickets] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  // One key per intended booking: retries of the same choice reuse it, so a
+  // response lost on the network can't turn into a second booking.
+  const [attempt, setAttempt] = useState(() => ({ tickets: 1, key: crypto.randomUUID() }));
   const max = maxTicketsPerBooking(event);
   // Work in paise so the total never shows floating point noise.
   const total = (Math.round(event.ticketPrice * 100) * tickets) / 100;
@@ -23,7 +26,9 @@ export function BookingDialog({ event, onConfirm, onClose }: Props) {
     setSubmitting(true);
     setError('');
     try {
-      await onConfirm(tickets);
+      const key = attempt.tickets === tickets ? attempt.key : crypto.randomUUID();
+      setAttempt({ tickets, key });
+      await onConfirm(tickets, key);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Booking failed. Please try again.');
       setSubmitting(false);
