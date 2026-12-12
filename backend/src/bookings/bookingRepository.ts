@@ -54,16 +54,18 @@ export class BookingRepository {
     tickets: number;
     unitPricePaise: number;
     bookedAt: Date;
+    idempotencyKey?: string;
   }): BookingRecord {
     const result = this.db
       .prepare(
-        `INSERT INTO bookings (user_id, event_id, tickets, unit_price_paise, total_paise, status, booked_at)
-         VALUES (@userId, @eventId, @tickets, @unitPricePaise, @totalPaise, 'confirmed', @bookedAt)`,
+        `INSERT INTO bookings (user_id, event_id, tickets, unit_price_paise, total_paise, status, booked_at, idempotency_key)
+         VALUES (@userId, @eventId, @tickets, @unitPricePaise, @totalPaise, 'confirmed', @bookedAt, @idempotencyKey)`,
       )
       .run({
         ...input,
         totalPaise: input.unitPricePaise * input.tickets,
         bookedAt: input.bookedAt.toISOString(),
+        idempotencyKey: input.idempotencyKey ?? null,
       });
     return this.findById(Number(result.lastInsertRowid))!;
   }
@@ -71,6 +73,13 @@ export class BookingRepository {
   findById(id: number): BookingRecord | undefined {
     const row = this.db.prepare(`${SELECT_WITH_EVENT} WHERE b.id = ?`).get(id) as
       BookingRow | undefined;
+    return row && toRecord(row);
+  }
+
+  findByIdempotencyKey(userId: number, key: string): BookingRecord | undefined {
+    const row = this.db
+      .prepare(`${SELECT_WITH_EVENT} WHERE b.user_id = ? AND b.idempotency_key = ?`)
+      .get(userId, key) as BookingRow | undefined;
     return row && toRecord(row);
   }
 

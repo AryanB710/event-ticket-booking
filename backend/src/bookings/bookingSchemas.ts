@@ -9,6 +9,16 @@ export const bookTicketsSchema = z.object({
     .max(100, 'You can book at most 100 tickets at a time'),
 });
 
+// Sent as a header; any opaque string the client chooses, e.g. a UUID.
+export const idempotencyKeySchema = z.object({
+  'Idempotency-Key': z
+    .string()
+    .trim()
+    .min(1, 'Idempotency-Key must not be empty')
+    .max(200, 'Idempotency-Key must be at most 200 characters')
+    .optional(),
+});
+
 export const bookingIdSchema = z.coerce
   .number({ error: 'Booking id must be a number' })
   .int()

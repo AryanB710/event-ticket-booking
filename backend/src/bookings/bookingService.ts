@@ -1,13 +1,19 @@
 import { assertNotStarted, hasStarted } from '../events/event';
 import type { EventRepository } from '../events/eventRepository';
 import type { Clock } from '../shared/clock';
-import { ConflictError, ForbiddenError, NotFoundError } from '../shared/errors';
+import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '../shared/errors';
 import { toPaise } from '../shared/money';
 import type { Booking, BookingRecord } from './booking';
 import type { BookingRepository } from './bookingRepository';
 
 /** Runs a function inside a database transaction. */
 export type Transaction = <T>(work: () => T) => T;
+
+export interface BookingResult {
+  booking: Booking;
+  /** True when an earlier request with the same idempotency key already made this booking. */
+  replayed: boolean;
+}
 
 export class BookingService {
   constructor(
@@ -17,9 +23,22 @@ export class BookingService {
     private readonly inTransaction: Transaction,
   ) {}
 
-  book(userId: number, eventId: number, tickets: number): Booking {
+  book(userId: number, eventId: number, tickets: number, idempotencyKey?: string): BookingResult {
     return this.inTransaction(() => {
       const now = this.clock.now();
+      if (idempotencyKey) {
+        const earlier = this.bookings.findByIdempotencyKey(userId, idempotencyKey);
+        if (earlier) {
+          if (earlier.event.id !== eventId || earlier.tickets !== tickets) {
+            throw new UnprocessableError(
+              'IDEMPOTENCY_KEY_REUSED',
+              'This Idempotency-Key was already used for a different booking',
+            );
+          }
+          return { booking: this.present(earlier, now), replayed: true };
+        }
+      }
+
       const event = this.events.findById(eventId);
       if (!event) throw new NotFoundError(`Event ${eventId} not found`);
       assertNotStarted(event, now);
@@ -34,8 +53,9 @@ export class BookingService {
         tickets,
         unitPricePaise: toPaise(event.ticketPrice),
         bookedAt: now,
+        idempotencyKey,
       });
-      return this.present(record, now);
+      return { booking: this.present(record, now), replayed: false };
     });
   }
 

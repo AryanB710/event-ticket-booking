@@ -37,7 +37,9 @@ CREATE TABLE IF NOT EXISTS bookings (
   total_paise      INTEGER NOT NULL CHECK (total_paise >= 0),
   status           TEXT    NOT NULL CHECK (status IN ('confirmed', 'cancelled')),
   booked_at        TEXT    NOT NULL,
-  cancelled_at     TEXT
+  cancelled_at     TEXT,
+  -- Optional client-supplied key that makes retried booking requests safe.
+  idempotency_key  TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_bookings_user ON bookings (user_id, booked_at);

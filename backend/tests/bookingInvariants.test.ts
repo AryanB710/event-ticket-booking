@@ -148,11 +148,8 @@ describe('booking invariants (property-based)', () => {
                       : 'NOT_ENOUGH_SEATS';
                 let id = 0;
                 actual = outcome(() => {
-                  id = sut.bookings.book(
-                    sut.userIds[op.user]!,
-                    sut.eventIds[op.event]!,
-                    op.tickets,
-                  ).id;
+                  id = sut.bookings.book(sut.userIds[op.user]!, sut.eventIds[op.event]!, op.tickets)
+                    .booking.id;
                 });
                 if (expected === 'ok') {
                   model.seats[op.event]! -= op.tickets;
