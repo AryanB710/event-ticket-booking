@@ -30,6 +30,18 @@ describe('apiRequest', () => {
     });
   });
 
+  it('sends extra headers such as an idempotency key', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(201, {}));
+
+    await apiRequest('/events/1/book', {
+      method: 'POST',
+      body: { tickets: 1 },
+      headers: { 'Idempotency-Key': 'k-1' },
+    });
+
+    expect(fetchMock.mock.calls[0]?.[1].headers).toMatchObject({ 'Idempotency-Key': 'k-1' });
+  });
+
   it('drops empty query parameters', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, {}));
 

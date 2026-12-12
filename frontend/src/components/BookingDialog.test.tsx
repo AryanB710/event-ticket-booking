@@ -59,7 +59,40 @@ describe('BookingDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add a ticket' }));
     await userEvent.click(screen.getByRole('button', { name: /confirm booking/i }));
 
-    expect(onConfirm).toHaveBeenCalledWith(2);
+    expect(onConfirm).toHaveBeenCalledWith(2, expect.any(String));
+  });
+
+  it('retries with the same idempotency key, so a lost response cannot book twice', async () => {
+    const onConfirm = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError(0, 'NETWORK_ERROR', 'Could not reach the server'))
+      .mockResolvedValueOnce(undefined);
+    renderDialog(onConfirm);
+    const confirmButton = screen.getByRole('button', { name: /confirm booking/i });
+
+    await userEvent.click(confirmButton);
+    await screen.findByRole('alert');
+    await userEvent.click(confirmButton);
+
+    const [first, retry] = onConfirm.mock.calls.map((call) => call[1]);
+    expect(first).toBeTruthy();
+    expect(retry).toBe(first);
+  });
+
+  it('uses a new key when the ticket count changes, since that is a different booking', async () => {
+    const onConfirm = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError(0, 'NETWORK_ERROR', 'Could not reach the server'))
+      .mockResolvedValueOnce(undefined);
+    renderDialog(onConfirm);
+
+    await userEvent.click(screen.getByRole('button', { name: /confirm booking/i }));
+    await screen.findByRole('alert');
+    await userEvent.click(screen.getByRole('button', { name: 'Add a ticket' }));
+    await userEvent.click(screen.getByRole('button', { name: /confirm booking/i }));
+
+    const [first, second] = onConfirm.mock.calls.map((call) => call[1]);
+    expect(second).not.toBe(first);
   });
 
   it('shows the error from the server when booking fails', async () => {
