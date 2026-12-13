@@ -11,8 +11,8 @@ Only these redactions were made:
 - my email address → `[REDACTED-EMAIL]`
 - the local seed admin password → `[REDACTED-TEST-PASSWORD]`
 
-The file was exported before the last few messages of the session (the final
-commit and push), so those are not included.
+The file was exported at the end of the session, just before the final push,
+so only that last step is missing.
 
 To skim the conversation text:
 
