@@ -267,6 +267,3 @@ the end. The frontend pages also have no tests.
 
 Next time, I'll write each failing test myself and let AI write the code that
 passes it, so the thinking about behaviour is mine.
-
-_This reflection started from an example Claude wrote at my request; I chose to
-use it with small edits because it matches what happened._
