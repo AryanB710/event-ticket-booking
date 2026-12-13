@@ -239,9 +239,34 @@ conversation is in [`prompts/`](prompts/). Every commit it helped with has a
   test-first.
 - **Docs.** It drafted this README and generated the test report and screenshots.
 
-<!-- Aryan: write the reflection below yourself, in your own words. -->
-
 ### Reflection
 
-_To be written by me: how AI changed my workflow, what I checked or changed
-myself, what I'd do differently, and what I learned._
+I'll be honest about how this went. I instructed Claude Code to build the
+project, and it wrote nearly all of the code, tests and documentation. My part
+was setting the direction and making the calls: asking it to explain the
+problem and its tricky parts, telling it to build the whole thing, pushing it to
+go beyond the basic kata, and deciding when to publish. I ran and reviewed the
+results, but I understood most of the backend only *after* it was built, when I
+asked it to walk me through the project piece by piece. If I did this again,
+I'd reverse that order.
+
+The part that changed how I think was the concurrency bug. I would have tested
+overselling by firing ten requests "in parallel" and checking the seat count.
+That was exactly the test we had, and it passed. It took a test with six
+separate processes to show that 80% of bookings were failing with "database is
+locked". I learned that one Node process can't really test concurrency, and that
+a passing test can still be proving nothing.
+
+Early on I wanted the project to look like I wrote it alone. I was told the
+assessment requires disclosing AI use, and I now think that's right. The commit
+trailers and raw prompts make it clear what I did and didn't do, and the
+interview is where I show what I understand.
+
+What I'd push back on: it moved fast, and I rarely stopped to ask "why" until
+the end. The frontend pages also have no tests.
+
+Next time, I'll write each failing test myself and let AI write the code that
+passes it, so the thinking about behaviour is mine.
+
+_This reflection started from an example Claude wrote at my request; I chose to
+use it with small edits because it matches what happened._
