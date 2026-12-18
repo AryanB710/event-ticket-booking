@@ -1,5 +1,7 @@
 # Ticketly: Event Ticket Booking System
 
+[![CI](https://github.com/AryanB710/event-ticket-booking/actions/workflows/ci.yml/badge.svg)](https://github.com/AryanB710/event-ticket-booking/actions/workflows/ci.yml)
+
 A full-stack app for browsing and booking event tickets, built as a TDD kata.
 Users register, search upcoming events, book tickets and cancel bookings. Admins
 create, edit and delete events and add seats.
@@ -31,6 +33,7 @@ Most of the effort went there:
 - [Business rules and design decisions](#business-rules-and-design-decisions)
 - [Project structure](#project-structure)
 - [Screenshots](#screenshots)
+- [Known limitations](#known-limitations)
 - [My AI Usage](#my-ai-usage)
 
 ## Features
@@ -76,6 +79,8 @@ npm run seed            # creates the admin account and sample events
 npm run dev
 ```
 
+Check it's up: `curl http://localhost:4000/api/health`.
+
 | Variable | Purpose | Default |
 | -------- | ------- | ------- |
 | `PORT` | API port | `4000` |
@@ -94,6 +99,9 @@ cd frontend
 npm install
 npm run dev
 ```
+
+Open http://localhost:5173 and log in as the seeded admin (`ADMIN_EMAIL` /
+`ADMIN_PASSWORD` from your `.env`), or register a normal user.
 
 In development, Vite proxies `/api` to the backend. For a deployed build, set
 `VITE_API_URL` to the API's URL (see `frontend/.env.example`).
@@ -122,13 +130,14 @@ multi-process tests are described in [ADR 5](docs/decisions/0005-testing-strateg
 
 ## API
 
-All endpoints except register and login need `Authorization: Bearer <token>`.
+All endpoints except health, register and login need `Authorization: Bearer <token>`.
 Errors always have the shape `{ "error": { "code", "message", "details?" } }`.
 
 | Method | Path | Who | Notes |
 | ------ | ---- | --- | ----- |
 | POST | `/api/auth/register` | anyone | `{ name, email, password }` → `{ token, user }` |
 | POST | `/api/auth/login` | anyone | `{ email, password }` → `{ token, user }` |
+| GET | `/api/health` | anyone | `{ status: "ok" }` |
 | GET | `/api/auth/me` | user | current user |
 | GET | `/api/events` | user | upcoming events, soonest first |
 | GET | `/api/events/search` | user | query: `name`, `venue`, `category`, `from`, `to`, `minPrice`, `maxPrice` |
@@ -141,9 +150,17 @@ Errors always have the shape `{ "error": { "code", "message", "details?" } }`.
 | GET | `/api/bookings/me` | user | caller's bookings, newest first |
 | POST | `/api/bookings/:id/cancel` | owner | cancel before the event starts |
 
-Status codes: `400` invalid input, `401` not logged in, `403` not allowed,
-`404` not found, `422` `IDEMPOTENCY_KEY_REUSED`, `409` conflicts (`EVENT_CODE_TAKEN`, `NOT_ENOUGH_SEATS`,
-`SOLD_OUT`, `EVENT_STARTED`, `ALREADY_CANCELLED`, `EVENT_HAS_BOOKINGS`, `EMAIL_TAKEN`).
+| Status | Meaning |
+| ------ | ------- |
+| `400` | Invalid input (field errors in `details`) |
+| `401` | Not logged in, or the token is invalid |
+| `403` | Logged in but not allowed |
+| `404` | Not found |
+| `409` | Conflicts with the current state: `EVENT_CODE_TAKEN`, `NOT_ENOUGH_SEATS`, `SOLD_OUT`, `EVENT_STARTED`, `ALREADY_CANCELLED`, `EVENT_HAS_BOOKINGS`, `EMAIL_TAKEN` |
+| `422` | `IDEMPOTENCY_KEY_REUSED`: the same key was sent with a different request |
+
+A replayed booking returns `200` with the header `Idempotent-Replayed: true`
+instead of `201`.
 
 ## Business rules and design decisions
 
@@ -209,6 +226,18 @@ docs/                      decision records, screenshots and test report
 | ![Events](docs/screenshots/events.jpg) Events dashboard with search | ![Booking](docs/screenshots/booking-dialog.jpg) Choosing tickets |
 | ![My bookings](docs/screenshots/my-bookings.jpg) My Bookings (cancelled booking) | ![Admin](docs/screenshots/admin.jpg) Admin event management |
 | ![Validation](docs/screenshots/event-form-validation.jpg) Server validation errors on the event form | ![Mobile](docs/screenshots/mobile.jpg) Mobile layout |
+
+## Known limitations
+
+Things I'd do next, in rough order:
+
+- **Frontend page tests and an end-to-end test.** Helpers and components are tested; the pages aren't. A Playwright run of register → book → cancel would cover the full flow.
+- **Token storage.** The JWT lives in `localStorage`, which a script injected through XSS could read. An `httpOnly` cookie with CSRF protection is safer.
+- **Role inside the token.** A demoted admin keeps admin access until the token expires. Short-lived tokens with refresh, or a role check against the database, would fix it.
+- **Rate limiting** on login and booking.
+- **Idempotency keys never expire.** They should be cleaned up after about a day.
+- **Pagination** for event lists and My Bookings.
+- **PostgreSQL for production.** SQLite allows one writer at a time and needs a persistent disk when hosted.
 
 ## My AI Usage
 
